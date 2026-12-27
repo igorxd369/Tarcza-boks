@@ -1,0 +1,49 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Tarcza – trener boksu w kamerze telefonu: wirtualne tarcze, kombinacje i punkty.">
+<title>Tarcza – trener boksu</title>
+<meta name="claude:search" content="Trener boksu w kamerze telefonu: uderzasz wirtualne tarcze w kombinacjach, zbierasz punkty i mnożnik. Gra treningowa do walki z cieniem.">
+<style>
+:root{color-scheme:dark;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+html,body{height:100%;margin:0;background:#35549c;color:#fff;font-family:system-ui,sans-serif}
+#s{position:relative;height:100%;max-width:480px;margin:auto;overflow:hidden;touch-action:manipulation}
+video{position:absolute;width:100%;height:100%;object-fit:cover;transform:scaleX(-1);filter:brightness(1.4)}
+.b{position:absolute;background:#35549caa;border-radius:12px;padding:8px 14px;font-weight:800;font-variant-numeric:tabular-nums}
+#pts{top:10px;left:10px;font-size:26px}#mul{top:10px;right:10px;font-size:26px;color:#ffd23f}
+#time{bottom:10px;right:10px;font-size:24px}
+#seq{position:absolute;bottom:70px;width:100%;display:flex;justify-content:center;gap:8px}
+#seq span{background:#35549caa;border-radius:10px;padding:10px 16px;font-size:24px;font-weight:800}
+#seq .on{background:#ffd23f;color:#101a33;transform:scale(1.2)}
+#pad{position:absolute;width:28%;aspect-ratio:1;border-radius:50%;transform:translate(-50%,-50%);border:8px solid #ffd23f;background:#35549c88;display:none;place-items:center;font-size:15px;font-weight:800;text-align:center;color:#fff}
+#msg{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:16px;text-align:center;padding:24px;background:#35549cee}
+h1{font-size:44px;margin:0}p{margin:0;line-height:1.5}
+button{font:800 20px system-ui;border:0;border-radius:12px;padding:16px 28px;background:#ffd23f;color:#101a33}
+button+button{background:none;color:#fff;border:2px solid #fff}
+</style>
+<div id="s"><video playsinline muted></video>
+<div class="b" id="pts">0</div><div class="b" id="mul">×1</div><div class="b" id="time">60</div>
+<div id="seq"></div><button id="pad" style="padding:0"></button>
+<div id="msg"><h1>Tarcza</h1><p id="t">Oprzyj telefon, odsuń się tak, by było widać tułów, i uderzaj w tarcze.<br>1 lewy prosty, 2 prawy prosty, 3 lewy sierp.</p>
+<button id="cam">Trenuj z kamerą</button><button id="touch">Trenuj dotykiem</button></div></div>
+<script>
+const $=q=>document.querySelector(q),v=$('video'),pad=$('#pad'),c=document.createElement('canvas'),g=c.getContext('2d',{willReadFrequently:true});
+const P={1:['Lewy prosty',30,30],2:['Prawy prosty',70,30],3:['Lewy sierp',18,45]},C=[[1,2],[1,1,2],[1,2,3],[1,2,3,2],[3,2,1]];
+let pts,streak,combo,i,end,since,prev,on=false,stream;
+function show(){const p=P[combo[i]];pad.textContent=p[0];pad.style.left=p[1]+'%';pad.style.top=p[2]+'%';since=performance.now();prev=null;
+$('#seq').innerHTML=combo.map((n,k)=>`<span class="${k==i?'on':''}">${n}</span>`).join('')}
+function next(){combo=C[Math.random()*C.length|0];i=0;show()}
+function hit(){if(!on)return;streak++;const m=Math.min(8,1+(streak/4|0));pts+=(performance.now()-since<900?150:100)*m;$('#pts').textContent=pts;$('#mul').textContent='×'+m;navigator.vibrate?.(30);++i<combo.length?show():next()}
+let last=0;
+function motion(){if(performance.now()-last<90)return;last=performance.now();const W=v.videoWidth,H=v.videoHeight,r=$('#s').getBoundingClientRect();if(!W)return;
+c.width=120;c.height=Math.round(120*r.height/r.width);const k=Math.max(c.width/W,c.height/H);
+g.setTransform(-1,0,0,1,c.width,0);g.drawImage(v,(c.width-W*k)/2,(c.height-H*k)/2,W*k,H*k);
+const p=P[combo[i]],R=17,d=g.getImageData(p[1]*c.width/100-R,p[2]*c.height/100-R,R*2,R*2).data;
+if(prev&&performance.now()-since>300){let n=0;for(let j=0;j<d.length;j+=4)if(Math.abs(d[j+1]-prev[j+1])>22)n++;if(n/(d.length/4)>.1)return hit()}prev=d}
+function tick(){if(!on)return;const left=(end-performance.now())/1000;
+if(left<=0){on=false;pad.style.display='none';stream?.getTracks().forEach(t=>t.stop());stream=null;$('#msg').style.display='flex';$('#t').textContent='Koniec rundy. Wynik: '+pts;return}
+$('#time').textContent=left.toFixed(1);if(stream)motion();requestAnimationFrame(tick)}
+function start(){pts=streak=0;$('#pts').textContent=0;$('#mul').textContent='×1';$('#msg').style.display='none';pad.style.display='grid';end=performance.now()+60000;on=true;next();tick()}
+$('#cam').onclick=async()=>{try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user'}});v.srcObject=stream;await v.play();start()}
+catch(e){$('#t').textContent='Kamera jest tu niedostępna. Otwórz link w przeglądarce (np. Safari) i zezwól na kamerę albo trenuj dotykiem.'}};
+$('#touch').onclick=()=>{v.srcObject=null;start()};
+pad.onpointerdown=()=>{if(!stream)hit()};
+</script>
